@@ -1,4 +1,11 @@
-const firebaseConfig = window.COCOROO_FIREBASE_CONFIG || null;
+const firebaseConfig = {
+  apiKey: "AIzaSyCAAu290vLvbhyClh0GXkO62AKoT7AwQGQ",
+  authDomain: "cocoroo-296b5.firebaseapp.com",
+  projectId: "cocoroo-296b5",
+  storageBucket: "cocoroo-296b5.firebasestorage.app",
+  messagingSenderId: "386883665073",
+  appId: "1:386883665073:web:d8866c7d22d20ab48d3690"
+};
 
 let firebasePromise;
 export async function getFirebase() {
