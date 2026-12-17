@@ -1,0 +1,117 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function isAdmin() { return signedIn() && request.auth.token.admin == true; }
+    function owns(uid) { return signedIn() && request.auth.uid == uid; }
+    function validCategory(category) {
+      return category in [
+        'Natu Kollu', 'Kodi Punjulu', 'Pettalu', 'Kodi Pillalu', 'Layer Hens',
+        'Broiler Hens', 'Other Hens', 'Ducks', 'Pigeons', 'Parrots',
+        'Other Permitted Birds'
+      ];
+    }
+
+    match /products/{productId} {
+      allow read: if resource.data.status == 'published' || isAdmin();
+      allow create: if isAdmin()
+        && request.resource.data.keys().hasAll(['name', 'category', 'price', 'status'])
+        && validCategory(request.resource.data.category)
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.name.size() <= 120
+        && request.resource.data.price is number
+        && request.resource.data.price >= 0
+        && request.resource.data.status in ['draft', 'published', 'archived']
+        && (!('type' in request.resource.data) || request.resource.data.type in ['hens', 'birds'])
+        && (!('imageUrls' in request.resource.data) || (request.resource.data.imageUrls is list && request.resource.data.imageUrls.size() <= 8))
+        && (!('videoUrl' in request.resource.data) || request.resource.data.videoUrl is string);
+      allow update: if isAdmin()
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.name.size() <= 120
+        && request.resource.data.category is string
+        && validCategory(request.resource.data.category)
+        && request.resource.data.price is number
+        && request.resource.data.price >= 0
+        && request.resource.data.status in ['draft', 'published', 'archived']
+        && (!('type' in request.resource.data) || request.resource.data.type in ['hens', 'birds'])
+        && (!('imageUrls' in request.resource.data) || (request.resource.data.imageUrls is list && request.resource.data.imageUrls.size() <= 8))
+        && (!('videoUrl' in request.resource.data) || request.resource.data.videoUrl is string);
+      allow delete: if isAdmin();
+    }
+
+    match /categories/{categoryId} {
+      allow read: if true;
+      allow create, update: if isAdmin()
+        && request.resource.data.name is string
+        && validCategory(request.resource.data.name);
+      allow delete: if isAdmin();
+    }
+
+    match /users/{uid} {
+      allow read: if owns(uid) || isAdmin();
+      allow create, update: if owns(uid)
+        && request.resource.data.keys().hasOnly(['fullName', 'mobile', 'email', 'createdAt', 'updatedAt']);
+      allow delete: if owns(uid) || isAdmin();
+      match /private/{documentId} {
+        allow read, write: if owns(uid) || isAdmin();
+      }
+    }
+
+    match /wishlists/{uid}/items/{itemId} {
+      allow read, write: if owns(uid);
+    }
+
+    match /enquiries/{enquiryId} {
+      allow create: if signedIn()
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.status == 'new'
+        && request.resource.data.keys().hasAll(['userId', 'status', 'createdAt'])
+        && request.resource.data.keys().hasOnly(['userId', 'productId', 'message', 'status', 'createdAt'])
+        && request.resource.data.createdAt is int
+        && (!('productId' in request.resource.data) || request.resource.data.productId is string)
+        && (!('message' in request.resource.data) || (request.resource.data.message is string && request.resource.data.message.size() <= 1000));
+      allow read: if isAdmin() || (signedIn() && resource.data.userId == request.auth.uid);
+      allow update: if isAdmin();
+      allow delete: if isAdmin() || (signedIn() && resource.data.userId == request.auth.uid);
+    }
+
+    match /notifications/{notificationId} {
+      allow read: if isAdmin() || (signedIn() && resource.data.userId == request.auth.uid);
+      allow create, update: if isAdmin();
+      allow delete: if isAdmin() || (signedIn() && resource.data.userId == request.auth.uid);
+    }
+
+    match /banners/{bannerId} {
+      allow read: if resource.data.status == 'published' || isAdmin();
+      allow create, update: if isAdmin()
+        && request.resource.data.title is string
+        && request.resource.data.title.size() > 0
+        && request.resource.data.title.size() <= 100
+        && request.resource.data.imageUrl is string
+        && request.resource.data.status in ['published', 'archived'];
+      allow delete: if isAdmin();
+    }
+
+    match /website_settings/{settingId} {
+      allow read: if settingId == 'public';
+      allow create, update: if isAdmin()
+        && request.resource.data.keys().hasOnly(['whatsappNumber', 'updatedAt'])
+        && request.resource.data.whatsappNumber is string
+        && request.resource.data.whatsappNumber.size() <= 15;
+      allow delete: if isAdmin();
+    }
+
+    match /activity_logs/{logId} {
+      allow read: if isAdmin();
+      allow create: if isAdmin()
+        && request.resource.data.actorUid == request.auth.uid;
+      allow update, delete: if false;
+    }
+
+    match /admins/{adminId} {
+      allow read, write: if false;
+    }
+  }
+}
